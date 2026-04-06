@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 train_mnist.py)",
+      "Bash(chmod +x /home/santourh/STM32CubeIDE/workspace_1.18.1/tfl-micro-stm32f7/build_tflm_lib.sh)",
+      "Bash(bash build_tflm_lib.sh)",
+      "Bash(python3:*)"
+    ]
+  }
+}

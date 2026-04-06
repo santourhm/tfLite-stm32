@@ -1,0 +1,16 @@
+../MicroTFLib/tf-tree/tensorflow/lite/core/c/common.cc:178:8:size_t TfLiteIntArrayGetSizeInBytes(int)	1
+../MicroTFLib/tf-tree/tensorflow/lite/core/c/common.cc:182:5:int TfLiteIntArrayEqual(const TfLiteIntArray*, const TfLiteIntArray*)	1
+../MicroTFLib/tf-tree/tensorflow/lite/core/c/common.cc:186:5:int TfLiteIntArrayEqualsArray(const TfLiteIntArray*, int, const int*)	1
+../MicroTFLib/tf-tree/tensorflow/lite/core/c/common.cc:205:5:int TfLiteFloatArrayGetSizeInBytes(int)	1
+../MicroTFLib/tf-tree/tensorflow/lite/core/c/common.cc:470:13:const char* TfLiteTypeGetName(TfLiteType)	23
+../MicroTFLib/tf-tree/tensorflow/lite/core/c/common.cc:520:16:TfLiteDelegate TfLiteDelegateCreate()	1
+../MicroTFLib/tf-tree/tensorflow/lite/core/c/common.cc:523:26:TfLiteAllocationStrategy TfLiteTensorGetAllocationStrategy(const TfLiteTensor*)	10
+../MicroTFLib/tf-tree/tensorflow/lite/core/c/common.cc:549:20:TfLiteRunStability TfLiteTensorGetBufferAddressStability(const TfLiteTensor*)	10
+../MicroTFLib/tf-tree/tensorflow/lite/core/c/common.cc:575:20:TfLiteRunStability TfLiteTensorGetDataStability(const TfLiteTensor*)	10
+../MicroTFLib/tf-tree/tensorflow/lite/core/c/common.cc:603:15:TfLiteRunStep TfLiteTensorGetDataKnownStep(const TfLiteTensor*)	10
+../MicroTFLib/tf-tree/tensorflow/lite/core/c/common.cc:632:15:TfLiteRunStep TfLiteTensorGetShapeKnownStep(const TfLiteTensor*)	10
+../MicroTFLib/tf-tree/tensorflow/lite/core/c/common.cc:658:7:void* TfLiteKernelInitFailed()	1
+../MicroTFLib/tf-tree/tensorflow/lite/core/c/common.cc:34:8:size_t {anonymous}::TfLiteVarArrayGetSizeInBytes(int) [with T = TfLiteIntArray]	1
+../MicroTFLib/tf-tree/tensorflow/lite/core/c/common.cc:59:5:int {anonymous}::TfLiteVarArrayEqual(const T*, const T*) [with T = TfLiteIntArray]	4
+../MicroTFLib/tf-tree/tensorflow/lite/core/c/common.cc:45:5:int {anonymous}::TfLiteVarArrayEqualsArray(const T*, int, const U*) [with T = TfLiteIntArray; U = int]	3
+../MicroTFLib/tf-tree/tensorflow/lite/core/c/common.cc:34:8:size_t {anonymous}::TfLiteVarArrayGetSizeInBytes(int) [with T = TfLiteFloatArray]	1

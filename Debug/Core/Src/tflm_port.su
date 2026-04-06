@@ -1,0 +1,5 @@
+../Core/Src/tflm_port.cc:24:17:void DebugLog(const char*, va_list)	16	static
+../Core/Src/tflm_port.cc:30:16:int DebugVsnprintf(char*, size_t, const char*, va_list)	24	static
+../Core/Src/tflm_port.cc:40:10:uint32_t tflite::ticks_per_second()	4	static
+../Core/Src/tflm_port.cc:45:10:uint32_t tflite::GetCurrentTimeTicks()	8	static
+../Core/Src/tflm_port.cc:52:6:void tflite::InitializeTarget()	4	static

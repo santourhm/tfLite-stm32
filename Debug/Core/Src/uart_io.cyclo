@@ -1,0 +1,5 @@
+../Core/Src/uart_io.c:37:6:UART_IO_Init	1
+../Core/Src/uart_io.c:50:6:HAL_UART_TxCpltCallback	3
+../Core/Src/uart_io.c:72:6:HAL_UART_RxCpltCallback	3
+../Core/Src/uart_io.c:94:5:__io_putchar	3
+../Core/Src/uart_io.c:123:5:__io_getchar	2
