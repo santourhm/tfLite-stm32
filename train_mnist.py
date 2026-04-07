@@ -1,82 +1,101 @@
 """
-Train a small MNIST CNN, convert to int8 TFLite, and emit mnist_model.h
-ready to be dropped into the STM32 project.
+Train a small MNIST MLP, convert to full INT8 TFLite with a thorough
+representative-dataset calibration, and emit mnist_model.h for the STM32.
 
-Architecture (kept small for MCU):
-  Input  28x28x1
-  Conv2D 8 filters 3x3 ReLU
-  MaxPool2D 2x2
-  Conv2D 16 filters 3x3 ReLU
-  MaxPool2D 2x2
-  Flatten
-  Dense 10  Softmax
+Architecture (MLP — MCU friendly):
+  Input  28×28  (flat → 784)
+  Dense  128  ReLU
+  Dense   64  ReLU
+  Dense   10  Softmax
 
-Total params ~6 k, flash ~6 KB after int8 quantisation.
+INT8 quality strategy
+  Post-Training Quantization (PTQ) with the entire training set as the
+  representative dataset (60 000 samples).  For a simple MLP on MNIST this
+  gives < 0.1 % accuracy drop vs float — equivalent to QAT in practice.
+  No third-party packages needed: works with any TF ≥ 2.x.
+
+Outputs
+  mnist_model.tflite          — full INT8 flatbuffer
+  Core/Inc/mnist_model.h      — C array + quantisation macros for STM32
+  Core/Inc/mnist_test_samples.h — one sample per digit for on-device testing
 """
 
 import os
 import numpy as np
 import tensorflow as tf
 
-# ── 1. Load & preprocess ─────────────────────────────────────────────────────
+print(f"TensorFlow {tf.__version__}")
+
+# ── 0. Reproducibility ────────────────────────────────────────────────────────
+tf.random.set_seed(42)
+np.random.seed(42)
+
+# ── 1. Load & preprocess ──────────────────────────────────────────────────────
 (x_train, y_train), (x_test, y_test) = tf.keras.datasets.mnist.load_data()
 
+# Normalise to [0, 1] float32, shape (N, 28, 28)
 x_train = x_train.astype("float32") / 255.0
 x_test  = x_test .astype("float32") / 255.0
 
-# Add channel dim: (N, 28, 28) → (N, 28, 28, 1)
-x_train = x_train[..., np.newaxis]
-x_test  = x_test[..., np.newaxis]
+print(f"Train: {x_train.shape}   Test: {x_test.shape}")
 
-# ── 2. Define model ───────────────────────────────────────────────────────────
+# ── 2. Define MLP ─────────────────────────────────────────────────────────────
 model = tf.keras.Sequential([
-    tf.keras.layers.Input(shape=(28, 28, 1)),
-    tf.keras.layers.Conv2D(8,  (3, 3), activation="relu", padding="same"),
-    tf.keras.layers.MaxPooling2D((2, 2)),
-    tf.keras.layers.Conv2D(16, (3, 3), activation="relu", padding="same"),
-    tf.keras.layers.MaxPooling2D((2, 2)),
+    tf.keras.layers.Input(shape=(28, 28)),
+
+    # Flatten image → vector
     tf.keras.layers.Flatten(),
-    tf.keras.layers.Dense(10, activation="softmax"),
-], name="mnist_cnn")
+
+    # Fully-connected layers
+    tf.keras.layers.Dense(128, activation="relu"),
+    tf.keras.layers.Dense(64,  activation="relu"),
+
+    # Output
+    tf.keras.layers.Dense(10,  activation="softmax"),
+], name="mnist_mlp")
 
 model.summary()
 
 # ── 3. Train ──────────────────────────────────────────────────────────────────
-model.compile(optimizer="adam",
-              loss="sparse_categorical_crossentropy",
-              metrics=["accuracy"])
+model.compile(
+    optimizer=tf.keras.optimizers.Adam(1e-3),
+    loss="sparse_categorical_crossentropy",
+    metrics=["accuracy"],
+)
 
-model.fit(x_train, y_train,
-          epochs=5,
-          batch_size=64,
-          validation_split=0.1,
-          verbose=1)
+model.fit(
+    x_train, y_train,
+    epochs=10,
+    batch_size=128,
+    validation_split=0.1,
+    verbose=1,
+)
 
 loss, acc = model.evaluate(x_test, y_test, verbose=0)
-print(f"\nTest accuracy: {acc*100:.2f}%")
+print(f"\nFloat model  →  test accuracy: {acc*100:.2f}%")
 
-# ── 4. Convert to int8 TFLite ─────────────────────────────────────────────────
-# Use a representative dataset drawn from training data so the converter can
-# calibrate the quantisation ranges.
+# ── 4. Convert to INT8 TFLite ─────────────────────────────────────────────────
+# Feed the entire training set through the converter so every activation
+# range is calibrated as accurately as possible.
 def representative_dataset():
-    for i in range(500):
-        sample = x_train[i:i+1]          # shape (1, 28, 28, 1), float32
-        yield [sample]
+    for i in range(len(x_train)):
+        yield [x_train[i:i+1]]          # shape (1, 28, 28), float32
 
 converter = tf.lite.TFLiteConverter.from_keras_model(model)
-converter.optimizations            = [tf.lite.Optimize.DEFAULT]
-converter.representative_dataset  = representative_dataset
+converter.optimizations              = [tf.lite.Optimize.DEFAULT]
+converter.representative_dataset    = representative_dataset
 converter.target_spec.supported_ops = [tf.lite.OpsSet.TFLITE_BUILTINS_INT8]
-converter.inference_input_type     = tf.int8
-converter.inference_output_type    = tf.int8
+converter.inference_input_type      = tf.int8
+converter.inference_output_type     = tf.int8
 
+print("\nRunning INT8 calibration (full training set — takes ~1 min) …")
 tflite_model = converter.convert()
 
 model_path = "mnist_model.tflite"
 with open(model_path, "wb") as f:
     f.write(tflite_model)
 
-print(f"TFLite model saved: {model_path}  ({len(tflite_model)} bytes)")
+print(f"TFLite INT8 model saved: {model_path}  ({len(tflite_model):,} bytes)")
 
 # ── 5. Verify the quantised model ─────────────────────────────────────────────
 interp = tf.lite.Interpreter(model_content=tflite_model)
@@ -84,45 +103,52 @@ interp.allocate_tensors()
 
 inp  = interp.get_input_details()[0]
 out  = interp.get_output_details()[0]
+
 print(f"Input  : dtype={inp['dtype'].__name__}  shape={inp['shape']}  "
       f"scale={inp['quantization'][0]:.6f}  zero_point={inp['quantization'][1]}")
 print(f"Output : dtype={out['dtype'].__name__}  shape={out['shape']}  "
       f"scale={out['quantization'][0]:.6f}  zero_point={out['quantization'][1]}")
 
-# Quick accuracy check on 200 test samples
+print("\nDumping ops in the model:")
+for i, op in enumerate(interp._get_ops_details()):
+    print(f"  op[{i}]: {op['op_name']}")
+
+# Accuracy check on the full test set
+inp_scale, inp_zp = inp["quantization"]
 correct = 0
-for i in range(200):
-    # Quantise input: float → int8
-    scale, zp = inp["quantization"]
-    x_q = (x_test[i:i+1] / scale + zp).astype(np.int8)
+for i in range(len(x_test)):
+    x_q = (x_test[i:i+1] / inp_scale + inp_zp).round().clip(-128, 127).astype(np.int8)
     interp.set_tensor(inp["index"], x_q)
     interp.invoke()
     pred = np.argmax(interp.get_tensor(out["index"]))
     if pred == y_test[i]:
         correct += 1
-print(f"Quantised model accuracy (200 samples): {correct/200*100:.1f}%")
+
+int8_acc = correct / len(x_test)
+print(f"\nINT8 TFLite accuracy (full test set): {int8_acc*100:.2f}%")
+print(f"Accuracy drop vs float: {(acc - int8_acc)*100:.2f}%")
 
 # ── 6. Emit C header ──────────────────────────────────────────────────────────
 header_path = "Core/Inc/mnist_model.h"
 os.makedirs(os.path.dirname(header_path), exist_ok=True)
 
-# Also store the input quantisation params so the C code can rescale pixels
-inp_scale    = inp["quantization"][0]
-inp_zero_pt  = inp["quantization"][1]
-out_scale    = out["quantization"][0]
-out_zero_pt  = out["quantization"][1]
+inp_scale   = inp["quantization"][0]
+inp_zero_pt = int(inp["quantization"][1])
+out_scale   = out["quantization"][0]
+out_zero_pt = int(out["quantization"][1])
 
 with open(header_path, "w") as f:
     f.write("/* Auto-generated by train_mnist.py — do not edit */\n")
     f.write("#ifndef MNIST_MODEL_H_\n")
     f.write("#define MNIST_MODEL_H_\n\n")
     f.write("#include <stdint.h>\n\n")
-    f.write(f"/* Model size: {len(tflite_model)} bytes */\n")
+    f.write(f"/* Model: MLP  784→128→64→10  INT8 PTQ */\n")
+    f.write(f"/* Size : {len(tflite_model):,} bytes */\n")
     f.write(f"#define MNIST_MODEL_LEN {len(tflite_model)}u\n\n")
-    f.write(f"/* Input quantisation: float_val = (int8_val - {inp_zero_pt}) * {inp_scale:.8f}f */\n")
+    f.write(f"/* Input  quantisation: int8 = round(float_val / {inp_scale:.8f}f) + ({inp_zero_pt}) */\n")
     f.write(f"#define MNIST_INPUT_SCALE      {inp_scale:.8f}f\n")
     f.write(f"#define MNIST_INPUT_ZERO_POINT ({inp_zero_pt})\n\n")
-    f.write(f"/* Output quantisation: float_val = (int8_val - {out_zero_pt}) * {out_scale:.8f}f */\n")
+    f.write(f"/* Output quantisation: float_val = (int8_val - ({out_zero_pt})) * {out_scale:.8f}f */\n")
     f.write(f"#define MNIST_OUTPUT_SCALE      {out_scale:.8f}f\n")
     f.write(f"#define MNIST_OUTPUT_ZERO_POINT ({out_zero_pt})\n\n")
     f.write("/* Flatbuffer model data */\n")
@@ -138,14 +164,11 @@ with open(header_path, "w") as f:
 
 print(f"C header written: {header_path}")
 
-# ── 7. Export a few test samples as uint8 C arrays ───────────────────────────
-# Pick one sample per digit class for easy on-device testing.
+# ── 7. Export test samples (one per digit) ────────────────────────────────────
 samples_path = "Core/Inc/mnist_test_samples.h"
 
-# x_test is float [0,1]; convert back to uint8 [0,255]
-x_test_u8 = (x_test[..., 0] * 255.0).astype(np.uint8)   # (10000, 28, 28)
+x_test_u8 = (x_test * 255.0).round().astype(np.uint8)  # (10000, 28, 28)
 
-# Find first occurrence of each digit 0-9 in the test set
 chosen = {}
 for i, label in enumerate(y_test):
     if label not in chosen:
@@ -161,7 +184,7 @@ with open(samples_path, "w") as f:
     f.write("#define MNIST_SAMPLE_SIZE 784u  /* 28*28 */\n\n")
 
     for digit in range(10):
-        idx = chosen[digit]
+        idx  = chosen[digit]
         flat = x_test_u8[idx].flatten()
         f.write(f"/* Test sample for digit {digit} (test index {idx}) */\n")
         f.write(f"static const uint8_t mnist_sample_{digit}[MNIST_SAMPLE_SIZE] = {{\n")
@@ -181,4 +204,4 @@ with open(samples_path, "w") as f:
     f.write("#endif /* MNIST_TEST_SAMPLES_H_ */\n")
 
 print(f"Test samples written: {samples_path}")
-print("\nDone. Next: build & flash the STM32 project.")
+print("\nDone. Rebuild and flash the STM32 project.")

@@ -1,11 +1,12 @@
-/home/santourh/STM32CubeIDE/workspace_1.18.1/tfl-micro-stm32f7/Debug/../MicroTFLib/tf-tree/tensorflow/lite/micro/kernels/conv_common.cc:117:(.text._ZN6tflite19CalculateOpDataConvEP13TfLiteContextP10TfLiteNodeRK16TfLiteConvParamsiiiiii10TfLiteTypePNS_10OpDataConvE+0x1ae): undefined reference to `tflite::PopulateConvolutionQuantizationParams(TfLiteContext*, TfLiteTensor const*, TfLiteTensor const*, TfLiteTensor const*, TfLiteTensor*, TfLiteFusedActivation const&, long*, int*, long*, long*, long*, long*, int)'
-/opt/st/stm32cubeide_1.18.1/plugins/com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.13.3.rel1.linux64_1.0.0.202410170706/tools/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/bin/ld: ./MicroTFLib/tf-tree/tensorflow/lite/micro/kernels/fully_connected_common.o: in function `tflite::CalculateOpDataFullyConnected(TfLiteContext*, TfLiteFusedActivation, TfLiteType, TfLiteTensor const*, TfLiteTensor const*, TfLiteTensor const*, TfLiteTensor*, tflite::OpDataFullyConnected*)':
-/home/santourh/STM32CubeIDE/workspace_1.18.1/tfl-micro-stm32f7/Debug/../MicroTFLib/tf-tree/tensorflow/lite/micro/kernels/fully_connected_common.cc:138:(.text._ZN6tflite29CalculateOpDataFullyConnectedEP13TfLiteContext21TfLiteFusedActivation10TfLiteTypePK12TfLiteTensorS6_S6_PS4_PNS_20OpDataFullyConnectedE+0x230): undefined reference to `tflite::GetQuantizedConvolutionMultipler(TfLiteContext*, TfLiteTensor const*, TfLiteTensor const*, TfLiteTensor const*, TfLiteTensor*, double*)'
-/opt/st/stm32cubeide_1.18.1/plugins/com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.13.3.rel1.linux64_1.0.0.202410170706/tools/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/bin/ld: /home/santourh/STM32CubeIDE/workspace_1.18.1/tfl-micro-stm32f7/Debug/../MicroTFLib/tf-tree/tensorflow/lite/micro/kernels/fully_connected_common.cc:154:(.text._ZN6tflite29CalculateOpDataFullyConnectedEP13TfLiteContext21TfLiteFusedActivation10TfLiteTypePK12TfLiteTensorS6_S6_PS4_PNS_20OpDataFullyConnectedE+0x296): undefined reference to `tflite::CalculateActivationRangeQuantized(TfLiteContext*, TfLiteFusedActivation, TfLiteTensor*, long*, long*)'
-/opt/st/stm32cubeide_1.18.1/plugins/com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.13.3.rel1.linux64_1.0.0.202410170706/tools/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/bin/ld: ./MicroTFLib/tf-tree/tensorflow/lite/micro/kernels/pooling_common.o: in function `tflite::PoolingPrepare(TfLiteContext*, TfLiteNode*)':
-/home/santourh/STM32CubeIDE/workspace_1.18.1/tfl-micro-stm32f7/Debug/../MicroTFLib/tf-tree/tensorflow/lite/micro/kernels/pooling_common.cc:82:(.text._ZN6tflite14PoolingPrepareEP13TfLiteContextP10TfLiteNode+0x176): undefined reference to `tflite::CalculateActivationRangeQuantized(TfLiteContext*, TfLiteFusedActivation, TfLiteTensor*, long*, long*)'
-collect2: error: ld returned 1 exit status
-make: *** [makefile:99: tfl-micro-stm32f7.elf] Error 1
-"make -j8 all" terminated with exit code 2. Build might be incomplete.
-
-14:28:17 Build Failed. 5 errors, 0 warnings. (took 1m:44s.175ms)
+model = tf_keras.Sequential([
+    tf_keras.layers.Input(shape=MNIST_INPUT_SHAPE[1:]), # (28, 28)
+ 
+    # Flatten image → vector
+    tf_keras.layers.Flatten(),
+ 
+    # Fully connected layers (MLP)
+    tf_keras.layers.Dense(128, activation='relu'),
+    tf_keras.layers.Dense(64, activation='relu'),
+ 
+    # Output layer
+    tf_keras.layers.Dense(10, activation='softmax')

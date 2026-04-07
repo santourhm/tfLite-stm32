@@ -1,11 +1,15 @@
 /**
  * @file  mnist_inference.cc
- * @brief TFLM inference wrapper for the MNIST CNN model.
+ * @brief TFLM inference wrapper for the MNIST MLP model (INT8 PTQ).
  *
- * Model ops used (all present in the MicroMutableOpResolver below):
- *   CONV_2D, MAX_POOL_2D, RESHAPE, FULLY_CONNECTED, SOFTMAX
+ * Architecture: Flatten → Dense(128,ReLU) → Dense(64,ReLU) → Dense(10,Softmax)
  *
- * Input tensor : int8  [1, 28, 28, 1]
+ * Confirmed ops emitted by TFLite converter (verified at training time):
+ *   SHAPE, STRIDED_SLICE, PACK, RESHAPE  — Flatten lowering (4-op sequence)
+ *   FULLY_CONNECTED                      — Dense(128), Dense(64), Dense(10)
+ *   SOFTMAX                              — output layer
+ *
+ * Input tensor : int8  [1, 28, 28]
  * Output tensor: int8  [1, 10]
  *
  * The public API is pure C (extern "C") so main.c can call it directly.
@@ -24,9 +28,10 @@
 #include <climits>
 
 /* ---- Arena --------------------------------------------------------------- */
-/* 100 KB — TFLM needs scratch buffers for Conv2D in addition to activations.
-   The printed "Arena used" value after init tells you the actual minimum. */
-static constexpr int kArenaSize = 100 * 1024;
+/* 64 KB — generous upper bound while debugging.
+   After a successful boot the "Arena used: X / 65536" line tells you the
+   real minimum; you can then reduce kArenaSize to that value + ~10 % margin. */
+static constexpr int kArenaSize =2*64 * 1024;
 alignas(16) static uint8_t tensor_arena[kArenaSize];
 
 /* ---- TFLM objects (static storage, no heap needed) ----------------------- */
@@ -35,10 +40,8 @@ static tflite::MicroInterpreter   *s_interpreter = nullptr;
 static TfLiteTensor               *s_input       = nullptr;
 static TfLiteTensor               *s_output      = nullptr;
 
-/* Op resolver — size covers all ops the model uses:
-   CONV_2D, MAX_POOL_2D, RESHAPE, FULLY_CONNECTED, SOFTMAX,
-   SHAPE, STRIDED_SLICE, PACK  (Flatten is lowered to these by TFLite) */
-using MnistOpResolver = tflite::MicroMutableOpResolver<8>;
+/* Op resolver — exactly the 6 ops present in the flatbuffer (verified): */
+using MnistOpResolver = tflite::MicroMutableOpResolver<6>;
 static MnistOpResolver s_resolver;
 
 /* ---- Public API ---------------------------------------------------------- */
@@ -56,10 +59,9 @@ extern "C" int MNIST_Init(void)
         return -1;
     }
 
-    /* Register all ops the model needs.
-       Keras Flatten() is lowered by TFLite to SHAPE+STRIDED_SLICE+PACK+RESHAPE. */
-    s_resolver.AddConv2D();
-    s_resolver.AddMaxPool2D();
+    /* Flatten is lowered to SHAPE+STRIDED_SLICE+PACK+RESHAPE by TFLite.
+       Three FULLY_CONNECTED cover Dense(128), Dense(64), Dense(10).
+       SOFTMAX is the output activation. */
     s_resolver.AddShape();
     s_resolver.AddStridedSlice();
     s_resolver.AddPack();

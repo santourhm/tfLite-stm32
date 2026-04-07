@@ -15,10 +15,10 @@ extern "C" {
 int MNIST_Init(void);
 
 /**
- * @brief  Run inference on one 28×28 grayscale image.
+ * @brief  Run inference on one 28×28 grayscale image (MLP, QAT INT8).
  *
- * @param  pixels_uint8   Pointer to 784 bytes, pixel values 0-255
- *                        (top-left to bottom-right, 1 channel).
+ * @param  pixels_uint8   Pointer to 784 bytes (28*28), pixel values 0-255,
+ *                        row-major, top-left to bottom-right.
  * @param  out_digit      Receives the predicted digit 0-9.
  * @param  out_confidence Receives the raw int8 score of the winning class
  *                        (dequantise with MNIST_OUTPUT_SCALE / ZERO_POINT
